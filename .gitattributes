@@ -1,0 +1,7 @@
+/.gitattributes export-ignore
+/.gitignore export-ignore
+/AGENTS.md export-ignore
+/README.md export-ignore
+/package.json export-ignore
+/tools export-ignore
+/tests export-ignore
