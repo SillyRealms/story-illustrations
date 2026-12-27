@@ -115,7 +115,7 @@ export default function DrawCommand() {
   }
   useSRCommand({
     id: 'draw',
-    title: '生图',
+    title: '叙事插图',
     description: '读取主线设定和最新剧情，提取一个镜头并生成插画，可能计费',
     placeholder: '镜头要求（可选）',
     disabledReason: reason,
