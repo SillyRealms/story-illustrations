@@ -1,10 +1,12 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import {
   useSRSession,
+  useSRSessionEvents,
+  useSRRunAPI,
   useSRPlugin,
-  useSRAgent,
-  useSRModels,
-  useSRCapabilities,
+  useSRAgentAPI,
+  useSRModelConfigAPI,
+  useSRCapabilityAPI,
   useSRCommand,
   useSRUI,
 } from '@sillyrealms/sdk';
@@ -15,10 +17,12 @@ import drawing from './drawing.js';
 export default function DrawCommand() {
   const ui = useSRUI();
   const session = useSRSession(),
+    events = useSRSessionEvents(),
+    runs = useSRRunAPI(),
     { pluginData: data } = useSRPlugin();
-  const models = useSRModels(),
-    agent = useSRAgent(),
-    capabilities = useSRCapabilities();
+  const models = useSRModelConfigAPI(),
+    agent = useSRAgentAPI(),
+    capabilities = useSRCapabilityAPI();
   const live = useRef(session),
     active = useRef(null);
   const [catalog, setCatalog] = useState(null),
@@ -27,11 +31,11 @@ export default function DrawCommand() {
     [refresh, reload] = useState(0);
   const [job, setJob] = useState(null);
   const { publish } = useDesk();
-  const runId = session.latestRunId;
+  const runId = session.thread.latestRunId;
   const current = catalog?.profiles.find((p) => p.id === (choice || catalog.defaultProfileId));
   const reason = job?.pending
     ? '请先保存已生成的插画'
-    : !runId || session.status !== 'idle'
+    : !runId || session.thread.status !== 'idle'
       ? '请等待主线剧情完成'
       : failed
         ? '读取配置失败，请重新载入'
@@ -42,7 +46,7 @@ export default function DrawCommand() {
             : undefined;
   useLayoutEffect(() => {
     live.current = session;
-    if (job?.draft && session.latestRunId !== job.runId)
+    if (job?.draft && session.thread.latestRunId !== job.runId)
       setJob({ runId: job.runId, message: '主线已变化，本次编辑已结束。' });
   }, [session, job?.draft]);
   useLayoutEffect(() => {
@@ -61,7 +65,7 @@ export default function DrawCommand() {
     };
   }, [data, refresh]);
   useLayoutEffect(() => {
-    const off = session.events.subscribe(['run.deleted'], ({ data: event }) => {
+    const off = events.subscribe(['run.deleted'], ({ data: event }) => {
       if (event.threadId !== 'main') return;
       if (active.current?.runId === event.deletedRunId) {
         active.current.controller.abort();
@@ -75,12 +79,12 @@ export default function DrawCommand() {
       active.current = null;
       publish(null);
     };
-  }, [session.events]);
+  }, [events]);
   function start(request, retry = false) {
     const id = request.runId;
     if (
       active.current ||
-      (!retry && (job?.pending || id !== live.current.latestRunId || live.current.status !== 'idle'))
+      (!retry && (job?.pending || id !== live.current.thread.latestRunId || live.current.thread.status !== 'idle'))
     )
       return;
     const task = { runId: id, controller: new AbortController() };
@@ -91,9 +95,9 @@ export default function DrawCommand() {
     };
     progress('正在准备');
     const work = retry
-      ? drawing.save(session.runData, request, signal, progress)
+      ? drawing.save(runs, request, signal, progress)
       : drawing.draw(
-          { session: live.current, currentSession: () => live.current, data, models, agent, capabilities },
+          { session: live.current, currentSession: () => live.current, runs, data, models, agent, capabilities },
           request,
           signal,
           progress
@@ -135,7 +139,7 @@ export default function DrawCommand() {
     failed,
     list: catalog?.profiles || [],
     reload: () => reload((v) => v + 1),
-    disabled: !!job?.phase || !!job?.pending || !runId || session.status !== 'idle',
+    disabled: !!job?.phase || !!job?.pending || !runId || session.thread.status !== 'idle',
     start,
     generate,
     cancel: () => active.current?.controller.abort(),
@@ -146,6 +150,6 @@ export default function DrawCommand() {
   };
   useLayoutEffect(() => {
     publish(desk);
-  }, [job, catalog, current, runId, reason, failed, session.status]);
+  }, [job, catalog, current, runId, reason, failed, session.thread.status]);
   return null;
 }

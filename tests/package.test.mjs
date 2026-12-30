@@ -8,9 +8,11 @@ import { join } from 'node:path';
 const root = fileURLToPath(new URL('../', import.meta.url));
 const manifest = JSON.parse(readFileSync(join(root, 'manifest.json'), 'utf8'));
 test('command lives outside the per-run reader, no runtime hook or agent', () => {
-  assert.equal(manifest.specVersion, '0.1');
+  assert.equal(manifest.specVersion, '0.4');
   assert.equal(manifest.id, 'sillyrealms/story-illustrations');
-  assert.equal(manifest.settings, 'components/Setting.tsx');
+  assert.deepEqual(manifest.pages, { settings: 'components/Setting.tsx' });
+  assert.equal('settings' in manifest, false);
+  assert.equal(manifest.pinned, undefined);
   assert.equal(manifest.runtime, undefined);
   assert.equal(manifest.agent, undefined);
   assert.deepEqual(

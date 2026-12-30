@@ -34,27 +34,25 @@ function fixture() {
       }),
     },
     session: {
-      latestRunId: 'A',
-      status: 'idle',
-      effectiveAgentId: 'story-agent',
-      runtimeConfig: { apiModelConfigId: 'text' },
-      runs: {
-        get: async (id) => {
-          calls.read.push(id);
-          return run;
-        },
+      thread: { latestRunId: 'A', status: 'idle' },
+      runtimeConfig: { agentId: 'story-agent', apiModelConfigId: 'text' },
+    },
+    runs: {
+      get: async ({ runId, threadId }, { signal }) => {
+        assert.equal(threadId, 'main');
+        assert.equal(signal, controller.signal);
+        calls.read.push(runId);
+        return run;
       },
-      runData: {
-        get: async (k) => rows.get(k.runId),
-        set: async (k) => {
-          calls.writes++;
-          assert.equal(k.threadId, 'main');
-          assert.equal(k.key, 'illustrations');
-          if (k.version !== (rows.get(k.runId)?.version || 0)) throw Error('VERSION_CONFLICT');
-          const row = { version: k.version + 1, value: k.value };
-          rows.set(k.runId, row);
-          return row;
-        },
+      getData: async (k) => rows.get(k.runId),
+      setData: async (k) => {
+        calls.writes++;
+        assert.equal(k.threadId, 'main');
+        assert.equal(k.key, 'illustrations');
+        if (k.version !== (rows.get(k.runId)?.version || 0)) throw Error('VERSION_CONFLICT');
+        const row = { version: k.version + 1, value: k.value };
+        rows.set(k.runId, row);
+        return row;
       },
     },
     agent: {
@@ -83,7 +81,7 @@ test('scope is fixed at acceptance, not the latest run after inference', async (
   const { api, execute, calls, rows } = fixture();
   const complete = api.agent.execute;
   api.agent.execute = (req) => {
-    api.session.latestRunId = 'B';
+    api.session.thread.latestRunId = 'B';
     return complete(req);
   };
   const { item } = await execute();
@@ -92,9 +90,7 @@ test('scope is fixed at acceptance, not the latest run after inference', async (
   assert.deepEqual(calls.text[0], {
     agentId: 'story-agent',
     threadId: 'main',
-    tools: [],
     input: prompts.instruction('眼神', item.profile),
-    options: { maxOutputTokens: 1024 },
   });
   assert.match(calls.text[0].input, /眼神/);
   assert.doesNotMatch(calls.text[0].input, /雨落石桥|private/);
@@ -143,13 +139,13 @@ test('the host builds main context and receives only the extra user instruction'
 });
 test('a different main turn before dispatch must not be used as context', async () => {
   const { api, calls, execute } = fixture();
-  api.currentSession = () => ({ ...api.session, latestRunId: 'B' });
+  api.currentSession = () => ({ ...api.session, thread: { ...api.session.thread, latestRunId: 'B' } });
   await assert.rejects(execute(), /主线已变化/);
   assert.equal(calls.image.length + calls.text.length, 0);
 });
 test('no effective preset yields an editable scene without a paid image', async () => {
   const { api, calls, execute } = fixture();
-  api.session.effectiveAgentId = null;
+  api.session.runtimeConfig.agentId = null;
   assert.ok((await execute()).draft.needsScene);
   assert.equal(calls.image.length + calls.text.length, 0);
 });
@@ -175,7 +171,7 @@ test('deleted run, changed connection or aborted extraction prevents image submi
     api.agent.execute = async () => {
       if (change === 'cancel') controller.abort();
       if (change === 'deleted')
-        api.session.runs.get = async () => {
+        api.runs.get = async () => {
           throw Error('gone');
         };
       if (change === 'changed') api.models.list = async () => ({ items: [] });
@@ -201,7 +197,7 @@ test('provider errors yield editable text and do not auto-retry', async () => {
 test('conditional append merges concurrent results and ignores duplicate receipts', async () => {
   const { api, execute, controller } = fixture();
   const { item } = await execute();
-  const data = api.session.runData;
+  const data = api.runs;
   const other = { ...item, invocationId: 'parallel' };
   const row = await versions.append(data, 'A', other, controller.signal, { items: [], version: 0 });
   assert.deepEqual(row.items, [item, other]);
@@ -210,27 +206,27 @@ test('conditional append merges concurrent results and ignores duplicate receipt
 });
 test('lost acknowledgment is reconciled, real persistence failure retries storage only', async () => {
   const { api, execute, calls, controller } = fixture();
-  const data = api.session.runData,
-    set = data.set;
-  data.set = async (k) => {
+  const data = api.runs,
+    set = data.setData;
+  data.setData = async (k) => {
     await set(k);
     throw Error('lost');
   };
   const first = await execute();
   assert.equal(first.row.items.length, 1);
-  data.set = async () => {
+  data.setData = async () => {
     throw Error('offline');
   };
   const { pending } = await execute();
   assert.ok(pending);
-  data.set = set;
+  data.setData = set;
   const { row } = await drawing.save(data, pending, controller.signal, () => {});
   assert.equal(row.items.length, 2);
   assert.equal(calls.image.length, 2);
 });
 test('unknown RunData format stays untouched', async () => {
   const { api, execute, calls } = fixture();
-  api.session.runData.get = async () => ({ version: 1, value: { schemaVersion: 2 } });
+  api.runs.getData = async () => ({ version: 1, value: { schemaVersion: 2 } });
   await assert.rejects(execute(), /无法识别/);
   assert.equal(calls.writes + calls.image.length + calls.text.length, 0);
 });

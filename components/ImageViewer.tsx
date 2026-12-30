@@ -1,5 +1,5 @@
 import React, { useRef, useState, useLayoutEffect } from 'react';
-import { useSRAssetUrl } from '@sillyrealms/sdk';
+import { useSRAssetAPI } from '@sillyrealms/sdk';
 import moss from './moss.js';
 import drawing from './drawing.js';
 
@@ -71,7 +71,20 @@ function Info({ item, index, count, children }) {
 }
 
 export default function ImageViewer({ item, active = true, index = 0, count = 1, go, actions }) {
-  const url = useSRAssetUrl(item.uri);
+  const assets = useSRAssetAPI();
+  const [resolved, setResolved] = useState(null);
+  const [attempt, retry] = useState(0);
+  const loading = resolved?.uri !== item.uri;
+  const url = loading ? null : resolved.url;
+  useLayoutEffect(() => {
+    let current = true;
+    const uri = item.uri;
+    assets.get({ uri }).then(
+      (asset) => { if (current) setResolved({ uri, url: asset?.url }); },
+      () => { if (current) setResolved({ uri, url: null }); }
+    );
+    return () => { current = false; };
+  }, [assets, item.uri, attempt]);
   const [failed, fail] = useState(null);
   const [view, setView] = useState(null);
   const modal = useRef(null);
@@ -95,10 +108,10 @@ export default function ImageViewer({ item, active = true, index = 0, count = 1,
     event.stopPropagation();
     move(event.key === 'ArrowLeft' ? -1 : 1);
   }
-  const image = unavailable ? (
+  const image = loading ? <div role="status">正在读取插画…</div> : unavailable ? (
     <div className="notice stack" role="alert">
       暂时无法读取这张图片。
-      <button className="line" onClick={() => fail(null)}>
+      <button className="line" onClick={() => { fail(null); setResolved(null); retry((n) => n + 1); }}>
         重新加载图片
       </button>
     </div>

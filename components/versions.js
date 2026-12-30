@@ -24,7 +24,7 @@ function decode(row) {
   return { version: row.version, items: row.value.versions };
 }
 async function read(data, runId, signal) {
-  return decode(await data.get(address(runId), { signal }));
+  return decode(await data.getData(address(runId), { signal }));
 }
 
 // A response can be lost after commit. Reconcile by invocation before retrying only the write.
@@ -37,7 +37,7 @@ async function append(data, runId, item, signal, baseline) {
     if (attempt === 2) throw Error('图片已生成，关联待保存。');
     const value = { schemaVersion: 1, versions: [...row.items, item] };
     try {
-      return decode(await data.set({ ...address(runId), version: row.version, value }, { signal }));
+      return decode(await data.setData({ ...address(runId), version: row.version, value }, { signal }));
     } catch {
       signal.throwIfAborted();
       row = await read(data, runId, signal);

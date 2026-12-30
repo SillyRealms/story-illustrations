@@ -25,10 +25,10 @@ function describeFailure(cause) {
 }
 
 async function draw(api, request, signal, progress) {
-  const { session, models, agent, capabilities, data } = api;
+  const { session, runs, models, agent, capabilities, data } = api;
   const { runId, focus = '', sourceId } = request;
-  const original = () => session.runs.get(runId, { threadId: 'main', signal });
-  const [run, baseline] = await Promise.all([original(), versions.read(session.runData, runId, signal)]);
+  const original = () => runs.get({ runId, threadId: 'main' }, { signal });
+  const [run, baseline] = await Promise.all([original(), versions.read(runs, runId, signal)]);
   signal.throwIfAborted();
   prompts.checkRun(run);
   const saved = request.profile ? null : (await profiles.read(data)).value;
@@ -50,20 +50,18 @@ async function draw(api, request, signal, progress) {
   if (prompt === undefined) {
     // The platform adds this temporary user turn after the same main-thread prefix as the narrative.
     const live = api.currentSession?.() || session;
-    if (live.latestRunId !== runId || live.status !== 'idle')
+    if (live.thread.latestRunId !== runId || live.thread.status !== 'idle')
       throw Error('主线已变化，请在新一轮结束后重新绘制。');
-    if (!live.effectiveAgentId || !live.runtimeConfig?.apiModelConfigId)
+    if (!live.runtimeConfig?.agentId || !live.runtimeConfig?.apiModelConfigId)
       return { draft: edit(''), message: '请先选择叙事预设和文本模型，或手动补充画面描述。' };
     progress('正在提取画面');
     let result;
     try {
       result = await agent.execute(
         {
-          agentId: live.effectiveAgentId,
+          agentId: live.runtimeConfig.agentId,
           threadId: 'main',
-          tools: [],
           input: prompts.instruction(focus, profile),
-          options: { maxOutputTokens: 1024 },
         },
         { signal }
       );
@@ -104,7 +102,7 @@ async function draw(api, request, signal, progress) {
     createdAt: Date.now(),
     templateVersion: 2,
   };
-  return save(session.runData, item, signal, progress, baseline);
+  return save(runs, item, signal, progress, baseline);
 }
 
 async function save(data, item, signal, progress, baseline) {

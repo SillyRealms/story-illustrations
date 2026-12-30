@@ -1,5 +1,5 @@
 import React, { useLayoutEffect, useState, useSyncExternalStore } from 'react';
-import { useSRSession, type StoryRunAsideProps } from '@sillyrealms/sdk';
+import { useSRSession, useSRRunAPI, type StoryRunAsideProps } from '@sillyrealms/sdk';
 import useDesk from './useDesk.js';
 import Choice from './Choice.tsx';
 import Job from './Job.tsx';
@@ -29,6 +29,7 @@ function Landscape() {
 
 export default function Illustrations({ runId, active, status }: StoryRunAsideProps) {
   const session = useSRSession();
+  const runs = useSRRunAPI();
   const channel = useDesk();
   const desk = useSyncExternalStore(channel.subscribe, channel.read);
   const [archive, store] = useState(null),
@@ -36,14 +37,14 @@ export default function Illustrations({ runId, active, status }: StoryRunAsidePr
     [refresh, reload] = useState(0);
   const [selected, pick] = useState(''),
     [focus, setFocus] = useState(null);
-  const latest = session.latestRunId === runId;
+  const latest = session.thread.latestRunId === runId;
   const job = desk?.job?.runId === runId ? desk.job : null;
   useLayoutEffect(() => {
     if (!active || status !== 'completed') return;
     const controller = new AbortController();
     report(false);
     versions
-      .read(session.runData, runId, controller.signal)
+      .read(runs, runId, controller.signal)
       .then((row) => {
         if (!controller.signal.aborted) store((old) => (old && old.version > row.version ? old : row));
       })
@@ -51,7 +52,7 @@ export default function Illustrations({ runId, active, status }: StoryRunAsidePr
         if (!controller.signal.aborted) report(true);
       });
     return () => controller.abort();
-  }, [active, session.runData, runId, status, refresh]);
+  }, [active, runs, runId, status, refresh]);
   useLayoutEffect(() => {
     if (!job?.row) return;
     store((old) => (old && old.version > job.row.version ? old : job.row));

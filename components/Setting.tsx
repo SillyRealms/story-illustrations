@@ -4,7 +4,7 @@ import profiles from './profiles.js';
 import prompts from './prompts.js';
 import moss from './moss.js';
 import styles from './styles.js';
-import { useSRPlugin, useSRModels } from '@sillyrealms/sdk';
+import { useSRPlugin, useSRModelConfigAPI } from '@sillyrealms/sdk';
 
 function Field({ label, error, children }) {
   return (
@@ -24,7 +24,7 @@ const advanced = profiles.advanced;
 
 export default function Setting() {
   const { pluginData } = useSRPlugin(),
-    models = useSRModels();
+    models = useSRModelConfigAPI();
   const [row, setRow] = useState(null),
     [links, setLinks] = useState([]);
   const [draft, setDraft] = useState(null),

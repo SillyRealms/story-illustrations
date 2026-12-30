@@ -13,7 +13,7 @@ const manifest = JSON.parse(read('manifest.json'));
 const files = new Set(['manifest.json']);
 const visiting = new Set();
 function visit(path) {
-  if (!/^components\/[\w-]+\.(js|tsx)$/.test(path) || visiting.has(path))
+  if (!/^components\/(?:[\w-]+\/)*[\w-]+\.(js|tsx)$/.test(path) || visiting.has(path))
     throw Error('Invalid dependency ' + path);
   if (files.has(path)) return;
   visiting.add(path);
@@ -27,7 +27,9 @@ function visit(path) {
   visiting.delete(path);
   files.add(path);
 }
-visit(manifest.settings);
+if (manifest.specVersion !== '0.4' || 'settings' in manifest || !manifest.pages?.settings)
+  throw Error('Expected a 0.4 plugin with a settings page');
+Object.values(manifest.pages).forEach(visit);
 manifest.ui.components.forEach((c) => visit(c.path));
 if (!/^\d+\.\d+\.\d+$/.test(manifest.version)) throw Error('Expected release version');
 const target = join(root, 'dist', 'story-illustrations-' + manifest.version + '.zip');
