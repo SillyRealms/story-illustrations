@@ -7,25 +7,7 @@ import ImageViewer from './ImageViewer.tsx';
 import drawing from './drawing.js';
 import versions from './versions.js';
 import styles from './styles.js';
-
-function Landscape() {
-  return (
-    <svg className="landscape" viewBox="0 0 280 94" fill="none" aria-hidden="true">
-      <circle cx="198" cy="34" r="22" fill="currentColor" opacity=".12" />
-      <g stroke="currentColor" strokeWidth="1.2" strokeLinejoin="round" strokeLinecap="round">
-        <path
-          opacity=".38"
-          d="M0 53 32 39 53 47 85 18 101 32 108 30 132 52 157 48 174 57 217 36 240 48 280 31M58 43 85 18 80 34 94 29M139 26h26m-9 5h27m40-13h20"
-        />
-        <path
-          opacity=".65"
-          d="M0 42 26 50 38 46 76 62 111 67M0 56 29 59 53 66 85 68H0m277-24-37 8-19 7-34 6h93M96 69h65m-39 6h49m-33 6h19m47-10h53"
-        />
-        <path d="M103 58q7 7 14 0l-3 4h-8zM110 58V43l-6 12h6m2-10 3 10h-3M146 18q5-2 7 2 2-5 7-5m6 6q4-1 5 2 1-3 4-4" />
-      </g>
-    </svg>
-  );
-}
+import PanelTitle from './PanelTitle.tsx';
 
 export default function Illustrations({ runId, active, status }: StoryRunAsideProps) {
   const session = useSRSession();
@@ -131,18 +113,11 @@ export default function Illustrations({ runId, active, status }: StoryRunAsidePr
         />
       )}
       {controls && (!item || focus !== null) && !job?.draft && !job?.pending && !job?.phase && !error && (
-        <>
-          {!item ? (
-            <div className="empty">
-              <Landscape />
-              <strong>为这一幕配图</strong>
-            </div>
-          ) : (
-            <div className="row between">
-              <h2>重新构图</h2>
-              <button onClick={() => setFocus(null)}>取消</button>
-            </div>
-          )}
+        <div className="stack draw-form">
+          <div className="row between">
+            <PanelTitle>{item ? '重新构图' : '为这一幕配图'}</PanelTitle>
+            {item && <button onClick={() => setFocus(null)}>取消</button>}
+          </div>
           {desk.list.length > 1 && (
             <Choice label="下次新绘" items={desk.list} value={desk.current?.id} onChange={desk.select} />
           )}
@@ -169,7 +144,7 @@ export default function Illustrations({ runId, active, status }: StoryRunAsidePr
               <small>提取画面和生成图片可能分别计费。</small>
             </>
           )}
-        </>
+        </div>
       )}
     </section>
   );

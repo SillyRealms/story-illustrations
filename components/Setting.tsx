@@ -76,7 +76,7 @@ export default function Setting() {
             <button onClick={() => refresh(reload + 1)}>重试</button>
           </div>
         ) : (
-          '正在读取模型连接…'
+          <div className="progress" role="status">正在读取模型连接…</div>
         )}
       </div>
     );
@@ -194,7 +194,7 @@ export default function Setting() {
           </div>
           {!list.length && <p className="note">保存第一份配置后，即可在舞台输入 /draw。</p>}
         </aside>
-        <fieldset className="stack" disabled={busy} style={{ border: 0, padding: 0, margin: 0 }}>
+        <fieldset className="stack" disabled={busy}>
           <div className="pair">
             <Field label="配置名称" error={issues.name}>
               <input value={p.name} onChange={(e) => patch({ name: e.target.value })} />
@@ -417,7 +417,8 @@ export default function Setting() {
       </div>
       {confirm && (
         <dialog
-          className="lightbox"
+          className="lightbox confirm"
+          aria-labelledby="sri-confirm-message"
           ref={(el) => {
             if (el && !el.open) {
               // The settings frame spans its entire content, even when the host scrolls.
@@ -432,13 +433,19 @@ export default function Setting() {
           }}
           onCancel={() => setConfirm(null)}
         >
-          <div className="stack" style={{ padding: 20 }}>
-            <strong>{confirm.message}</strong>
+          <div className="stack">
+            <strong id="sri-confirm-message">{confirm.message}</strong>
             {confirm.remove && def === p.id && others.length > 0 && (
-              <div className="field">
-                新的默认配置
-                <Choice label="新的默认配置" value={next} items={others} onChange={setNext} />
-              </div>
+              <fieldset className="defaults">
+                <legend>新的默认配置</legend>
+                {others.map((option) => (
+                  <label className="row" key={option.id}>
+                    <input type="radio" name="next-profile" checked={next === option.id}
+                      onChange={() => setNext(option.id)} />
+                    {option.name}
+                  </label>
+                ))}
+              </fieldset>
             )}
             <div className="row end">
               <button onClick={() => setConfirm(null)}>取消</button>

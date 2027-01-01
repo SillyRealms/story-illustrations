@@ -1,6 +1,6 @@
 import React, { useId, useRef, useState, useLayoutEffect } from 'react';
 
-// Inline expansion keeps the menu inside the clipped aside and the settings dialog.
+// The aside clips floating menus, so only the settings page uses popup mode.
 export default function Choice({
   label,
   value,

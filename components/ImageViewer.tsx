@@ -2,6 +2,8 @@ import React, { useRef, useState, useLayoutEffect } from 'react';
 import { useSRAssetAPI } from '@sillyrealms/sdk';
 import moss from './moss.js';
 import drawing from './drawing.js';
+import PanelTitle from './PanelTitle.tsx';
+import parameters from './parameters.js';
 
 const paths = {
   上一张: 'M15 5l-7 7 7 7',
@@ -25,47 +27,38 @@ function Info({ item, index, count, children }) {
   const warning = moss.warning(item.profile.guidanceScale, item.profile.negative);
   return (
     <>
-      <div className="row between">
-        <h2>{item.profile.name}</h2>
-        <small>
-          {index + 1} / {count}
-        </small>
-      </div>
-      <small>
-        {item.model.modelId} · {item.profile.width} × {item.profile.height} ·{' '}
-        {item.options.seed === undefined ? '随机种子' : '固定种子 ' + item.options.seed}
-      </small>
-      {!drawing.sameModel(item) && <p role="alert">实际返回的型号和配置不同，请检查连接后重新构图。</p>}
-      {children}
-      {item.profile.seed !== '' && <small>固定种子可能生成相似画面，可在「改词重画」中切换为随机。</small>}
-      {item.focus && (
-        <div>
-          <small>镜头要求</small>
-          <p>{item.focus}</p>
+      <header className="info-header">
+        <PanelTitle>插画详情</PanelTitle>
+        <small>{index + 1} / {count}</small>
+      </header>
+      <div className="info-body" role="region" aria-label="本次绘制" tabIndex={0}>
+        <div className="row between">
+          <h3>{item.profile.name}</h3>
+          <small>{new Date(item.createdAt).toLocaleString()}</small>
         </div>
-      )}
-      <div>
-        <small>提交的画面提示词</small>
-        <p>{item.prompt}</p>
-      </div>
-      {item.options.negativePrompt && (
-        <div>
-          <small>负向提示词</small>
-          <p>{item.options.negativePrompt}</p>
-        </div>
-      )}
-      {warning && <p className="note">{warning}</p>}
-      <details>
-        <summary>完整生成参数</summary>
-        <pre>
-          {JSON.stringify(
-            { model: item.model, options: item.options, providerOptions: item.providerOptions },
-            null,
-            2
+        {!drawing.sameModel(item) && <p role="alert">实际返回的型号和配置不同，请检查连接后重新构图。</p>}
+        {item.focus && <section><h4>镜头要求</h4><p>{item.focus}</p></section>}
+        <section><h4>画面提示词</h4><p>{item.prompt}</p></section>
+        {item.options.negativePrompt && (
+          <section>
+            <h4>负向提示词</h4>
+            <p>{item.options.negativePrompt}</p>
+            {warning && <small>{warning}</small>}
+          </section>
+        )}
+        <section>
+          <h4>生成参数</h4>
+          <dl className="parameters">
+            {parameters(item).map(([label, value]) => (
+              <div key={label}><dt>{label}</dt><dd>{value}</dd></div>
+            ))}
+          </dl>
+          {children && item.options.seed !== undefined && (
+            <small>固定种子可能生成相似画面，可在「改词重画」中切换为随机。</small>
           )}
-        </pre>
-      </details>
-      <small>{new Date(item.createdAt).toLocaleString()}</small>
+        </section>
+      </div>
+      {children}
     </>
   );
 }
@@ -108,7 +101,7 @@ export default function ImageViewer({ item, active = true, index = 0, count = 1,
     event.stopPropagation();
     move(event.key === 'ArrowLeft' ? -1 : 1);
   }
-  const image = loading ? <div role="status">正在读取插画…</div> : unavailable ? (
+  const image = loading ? <div className="progress" role="status">正在读取插画…</div> : unavailable ? (
     <div className="notice stack" role="alert">
       暂时无法读取这张图片。
       <button className="line" onClick={() => { fail(null); setResolved(null); retry((n) => n + 1); }}>
@@ -171,7 +164,7 @@ export default function ImageViewer({ item, active = true, index = 0, count = 1,
             if (e.target === e.currentTarget) close();
           }}
         >
-          <button className="glass dismiss" aria-label="关闭" onClick={close}>
+          <button className={view === 'zoom' ? 'glass dismiss' : 'dismiss'} aria-label="关闭" onClick={close}>
             <Icon name="关闭" />
           </button>
           {view === 'zoom' ? (
@@ -180,11 +173,9 @@ export default function ImageViewer({ item, active = true, index = 0, count = 1,
               {arrows}
             </div>
           ) : (
-            <div className="info-body stack">
-              <Info item={item} index={index} count={count}>
-                {actions?.(close)}
-              </Info>
-            </div>
+            <Info item={item} index={index} count={count}>
+              {actions?.(close)}
+            </Info>
           )}
         </dialog>
       )}

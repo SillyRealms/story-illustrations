@@ -2,6 +2,7 @@ import React from 'react';
 import prompts from './prompts.js';
 import moss from './moss.js';
 import ImageViewer from './ImageViewer.tsx';
+import PanelTitle from './PanelTitle.tsx';
 
 function Editor({ draft, current, onSubmit, close, disabled, fields, patch }) {
   const {
@@ -18,7 +19,7 @@ function Editor({ draft, current, onSubmit, close, disabled, fields, patch }) {
   return (
     <div className="notice stack">
       <div className="row between">
-        <h2>编辑本次绘制</h2>
+        <PanelTitle>编辑本次绘制</PanelTitle>
         <button onClick={close}>取消编辑</button>
       </div>
       <label className="field">
@@ -65,11 +66,8 @@ export default function Job({ desk }) {
   return (
     <>
       {phase && (
-        <div className="row notice between" role="status">
-          <span className="row">
-            <i className="loading" />
-            {phase}
-          </span>
+        <div className="row progress">
+          <span role="status">{phase}</span>
           {phase !== '正在保存插画' && <button onClick={cancel}>取消绘制</button>}
         </div>
       )}

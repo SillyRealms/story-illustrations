@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import moss from '../components/moss.js';
 import profiles from '../components/profiles.js';
 import prompts from '../components/prompts.js';
+import parameters from '../components/parameters.js';
 
 const p = profiles.create('connection');
 const input = (patch, prompt = '雨夜') => moss.input({ ...p, ...patch }, prompt);
@@ -103,4 +104,34 @@ test('single scene is composed once with orientation and separate negatives', ()
   assert.match(prompts.compose({ ...p, width: 832 }, '雨'), /方形/);
   assert.match(prompts.compose({ ...p, width: 608 }, '雨'), /纵向/);
   assert.equal(input({}, desc).options.negativePrompt, p.negative);
+});
+
+test('illustration details preserve the submitted values including zero and disabled options', () => {
+  const request = input({ seed: 0, guidanceScale: 0, steps: 28, watermark: false, promptEnhance: true });
+  const model = { providerId: 'mosi', modelId: p.modelId, modelConfigId: 'original' };
+  const modified = { ...p, width: 832, seed: 45, connectionId: 'later' };
+  assert.deepEqual(Object.fromEntries(parameters({ ...request, profile: modified, model })), {
+    图片尺寸: '1216 × 832',
+    种子: 0,
+    推理步数: 28,
+    引导系数: 0,
+    提示词增强: '开启',
+    可见水印: '关闭',
+    输出格式: 'image/png',
+    生成数量: 1,
+    服务商: 'mosi',
+    模型: p.modelId,
+    '连接 ID': 'original',
+  });
+});
+
+test('illustration details distinguish model defaults and a random seed from explicit values', () => {
+  const model = { modelId: p.modelId };
+  const rows = Object.fromEntries(parameters({ ...input({}), model }));
+  assert.equal(rows.种子, '随机');
+  assert.equal(rows.推理步数, '模型默认');
+  assert.equal(rows.引导系数, '模型默认');
+  assert.equal(rows.可见水印, '跟随服务');
+  assert.equal(rows.提示词增强, '关闭');
+  assert.equal('连接 ID' in rows, false);
 });

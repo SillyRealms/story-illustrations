@@ -3,7 +3,7 @@
   "id": "sillyrealms/story-illustrations",
   "name": "剧情插画",
   "description": "输入 /draw，从主线设定和最新剧情中提取一个镜头，用 MOSS-Image-SFT-1.0 绘制插画。在伴随栏回看每一轮的插画。",
-  "version": "0.0.3",
+  "version": "0.0.4",
   "minHostVersion": "0.1.0",
   "pages": {"settings": "components/Setting.tsx"},
   "ui": {

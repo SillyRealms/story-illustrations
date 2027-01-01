@@ -32,7 +32,7 @@ if (manifest.specVersion !== '0.4' || 'settings' in manifest || !manifest.pages?
 Object.values(manifest.pages).forEach(visit);
 manifest.ui.components.forEach((c) => visit(c.path));
 if (!/^\d+\.\d+\.\d+$/.test(manifest.version)) throw Error('Expected release version');
-const target = join(root, 'dist', 'story-illustrations-' + manifest.version + '.zip');
+const target = join(root, 'dist', manifest.id.replace('/', '--') + '-' + manifest.version + '.zip');
 const archive = execFileSync('zip', ['-Xq', '-', ...[...files].sort()], { cwd: root });
 mkdirSync(dirname(target), { recursive: true });
 writeFileSync(target, archive);
