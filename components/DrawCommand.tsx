@@ -87,6 +87,8 @@ export default function DrawCommand() {
       (!retry && (job?.pending || id !== live.current.thread.latestRunId || live.current.thread.status !== 'idle'))
     )
       return;
+    // A new turn can re-register /draw with another disabledReason while this drawing is in flight.
+    // The stage owns the job until explicit cancellation, deletion of the original turn or unmount.
     const task = { runId: id, controller: new AbortController() };
     active.current = task;
     const { signal } = task.controller;

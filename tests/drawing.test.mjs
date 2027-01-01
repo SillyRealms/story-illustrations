@@ -24,7 +24,7 @@ function fixture() {
       },
     ],
   };
-  const calls = { text: [], image: [], read: [], writes: 0 };
+  const calls = { text: [], controls: [], image: [], read: [], writes: 0 };
   const api = {
     data: { get: async () => ({ value: { schemaVersion: 1, profiles: [p], defaultProfileId: p.id } }) },
     models: {
@@ -56,8 +56,9 @@ function fixture() {
       },
     },
     agent: {
-      execute: async (req) => {
+      execute: async (req, controls) => {
         calls.text.push(req);
+        calls.controls.push(controls);
         return { text: '雨中回眸', finishReason: 'stop' };
       },
     },
@@ -78,11 +79,11 @@ function fixture() {
   return { api, execute, rows, p, controller, calls, run };
 }
 test('scope is fixed at acceptance, not the latest run after inference', async () => {
-  const { api, execute, calls, rows } = fixture();
-  const complete = api.agent.execute;
-  api.agent.execute = (req) => {
+  const { api, execute, calls, rows, controller } = fixture();
+  const extract = api.agent.execute;
+  api.agent.execute = (req, controls) => {
     api.session.thread.latestRunId = 'B';
-    return complete(req);
+    return extract(req, controls);
   };
   const { item } = await execute();
   assert.deepEqual(calls.read, ['A', 'A']);
@@ -90,8 +91,10 @@ test('scope is fixed at acceptance, not the latest run after inference', async (
   assert.deepEqual(calls.text[0], {
     agentId: 'story-agent',
     threadId: 'main',
+    tag: 'illustration-scene',
     input: prompts.instruction('眼神', item.profile),
   });
+  assert.equal(calls.controls[0].signal, controller.signal);
   assert.match(calls.text[0].input, /眼神/);
   assert.doesNotMatch(calls.text[0].input, /雨落石桥|private/);
   assert.equal(calls.image.length, 1);
@@ -142,6 +145,38 @@ test('a different main turn before dispatch must not be used as context', async 
   api.currentSession = () => ({ ...api.session, thread: { ...api.session.thread, latestRunId: 'B' } });
   await assert.rejects(execute(), /主线已变化/);
   assert.equal(calls.image.length + calls.text.length, 0);
+});
+test('a fresh extraction uses the current preset and never replays the previous reply', async () => {
+  const { api, calls, execute } = fixture();
+  await execute();
+  api.currentSession = () => ({
+    ...api.session,
+    runtimeConfig: { ...api.session.runtimeConfig, agentId: 'another-preset' },
+  });
+  await execute({ focus: '桥头远景' });
+  assert.equal(calls.text.length, 2);
+  assert.equal(calls.text[1].agentId, 'another-preset');
+  assert.equal(calls.text[1].tag, 'illustration-scene');
+  assert.match(calls.text[1].input, /桥头远景/);
+  assert.doesNotMatch(calls.text[1].input, /雨中回眸/);
+  assert.equal(calls.image.length, 2);
+});
+test('aborting a pending execute cancels the request without generating or saving an image', async () => {
+  const { api, execute, calls, controller } = fixture();
+  const started = Promise.withResolvers();
+  api.agent.execute = (request, { signal }) => {
+    calls.text.push(request);
+    started.resolve(signal);
+    return new Promise((_, reject) => {
+      signal.addEventListener('abort', () => reject(signal.reason), { once: true });
+    });
+  };
+  const work = execute();
+  assert.equal(await started.promise, controller.signal);
+  controller.abort();
+  await assert.rejects(work, { name: 'AbortError' });
+  assert.equal(calls.text.length, 1);
+  assert.equal(calls.image.length + calls.writes, 0);
 });
 test('no effective preset yields an editable scene without a paid image', async () => {
   const { api, calls, execute } = fixture();

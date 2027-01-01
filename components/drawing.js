@@ -48,7 +48,7 @@ async function draw(api, request, signal, progress) {
     needsScene: !scene,
   });
   if (prompt === undefined) {
-    // The platform adds this temporary user turn after the same main-thread prefix as the narrative.
+    // execute rebuilds the main-thread context at dispatch. Only send the new instruction.
     const live = api.currentSession?.() || session;
     if (live.thread.latestRunId !== runId || live.thread.status !== 'idle')
       throw Error('主线已变化，请在新一轮结束后重新绘制。');
@@ -61,6 +61,7 @@ async function draw(api, request, signal, progress) {
         {
           agentId: live.runtimeConfig.agentId,
           threadId: 'main',
+          tag: 'illustration-scene',
           input: prompts.instruction(focus, profile),
         },
         { signal }
